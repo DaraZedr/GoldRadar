@@ -1,0 +1,1371 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GoldRadar — سیگنال هوشمند طلا</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --gold: #D4AF37;
+    --gold-light: #F5C842;
+    --gold-dim: rgba(212,175,55,0.15);
+    --gold-glow: rgba(212,175,55,0.35);
+    --navy: #0A0F1E;
+    --surface: #111827;
+    --surface2: #1a2235;
+    --glass: rgba(255,255,255,0.04);
+    --glass-border: rgba(255,255,255,0.08);
+    --glass-hover: rgba(255,255,255,0.08);
+    --text: #f1f5f9;
+    --text-muted: #94a3b8;
+    --text-dim: #64748b;
+    --green: #22c55e;
+    --red: #ef4444;
+    --radius: 16px;
+    --radius-sm: 10px;
+  }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    font-family: 'Vazirmatn', sans-serif;
+    background: var(--navy);
+    color: var(--text);
+    direction: rtl;
+    overflow-x: hidden;
+    cursor: none;
+  }
+
+  /* ───── CUSTOM CURSOR ───── */
+  #cursor {
+    position: fixed; top: 0; left: 0; z-index: 9999;
+    pointer-events: none; mix-blend-mode: screen;
+  }
+  #cursor-dot {
+    width: 8px; height: 8px; border-radius: 50%;
+    background: var(--gold);
+    position: absolute; transform: translate(-50%,-50%);
+    transition: width .2s, height .2s;
+  }
+  #cursor-ring {
+    width: 36px; height: 36px; border-radius: 50%;
+    border: 1.5px solid var(--gold-glow);
+    position: absolute; transform: translate(-50%,-50%);
+    transition: width .35s cubic-bezier(.23,1,.32,1),
+                height .35s cubic-bezier(.23,1,.32,1),
+                border-color .3s;
+  }
+
+  /* ───── NOISE OVERLAY ───── */
+  body::before {
+    content: '';
+    position: fixed; inset: 0; z-index: 0;
+    opacity: .025;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)'/%3E%3C/svg%3E");
+    pointer-events: none;
+  }
+
+  /* ───── NAV ───── */
+  nav {
+    position: fixed; top: 0; left: 0; right: 0; z-index: 100;
+    padding: 18px 48px;
+    display: flex; align-items: center; justify-content: space-between;
+    background: rgba(10,15,30,0.6);
+    backdrop-filter: blur(24px);
+    border-bottom: 1px solid var(--glass-border);
+    transition: padding .3s;
+  }
+  nav.scrolled { padding: 12px 48px; }
+  .nav-logo {
+    display: flex; align-items: center; gap: 10px;
+    font-size: 1.25rem; font-weight: 800; letter-spacing: -0.5px;
+    text-decoration: none; color: var(--text);
+  }
+  .nav-logo span { color: var(--gold); }
+  .logo-icon {
+    width: 34px; height: 34px;
+    background: linear-gradient(135deg, var(--gold), #b8940f);
+    border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 16px; box-shadow: 0 0 20px var(--gold-glow);
+  }
+  .nav-links {
+    display: flex; align-items: center; gap: 32px; list-style: none;
+  }
+  .nav-links a {
+    color: var(--text-muted); text-decoration: none;
+    font-size: .9rem; font-weight: 500;
+    transition: color .2s;
+  }
+  .nav-links a:hover { color: var(--gold); }
+  .nav-cta {
+    background: linear-gradient(135deg, var(--gold), #b8940f);
+    color: #0A0F1E !important; font-weight: 700 !important;
+    padding: 9px 22px; border-radius: 50px;
+    box-shadow: 0 0 20px var(--gold-glow);
+    transition: box-shadow .3s, transform .2s !important;
+  }
+  .nav-cta:hover { box-shadow: 0 0 35px var(--gold-glow); transform: translateY(-1px); color: #0A0F1E !important; }
+
+  .hamburger { display: none; flex-direction: column; gap: 5px; cursor: pointer; padding: 4px; }
+  .hamburger span { display: block; width: 24px; height: 2px; background: var(--text-muted); border-radius: 2px; transition: .3s; }
+  .mobile-menu {
+    display: none; position: fixed; inset: 0; z-index: 99;
+    background: rgba(10,15,30,0.97); backdrop-filter: blur(24px);
+    flex-direction: column; align-items: center; justify-content: center; gap: 32px;
+  }
+  .mobile-menu.open { display: flex; }
+  .mobile-menu a { font-size: 1.4rem; font-weight: 700; color: var(--text); text-decoration: none; }
+  .mobile-menu a:hover { color: var(--gold); }
+  .mobile-close { position: absolute; top: 24px; left: 24px; font-size: 1.5rem; cursor: pointer; color: var(--text-muted); }
+
+  /* ───── HERO ───── */
+  .hero {
+    min-height: 100vh;
+    display: flex; align-items: center; justify-content: center;
+    position: relative; overflow: hidden;
+    padding: 120px 24px 80px;
+  }
+
+  /* Gold particles canvas */
+  #particles-canvas {
+    position: absolute; inset: 0; z-index: 0; pointer-events: none;
+  }
+
+  .orb {
+    position: absolute; border-radius: 50%;
+    filter: blur(120px); pointer-events: none;
+    animation: orb-float 8s ease-in-out infinite;
+  }
+  .orb-1 {
+    width: 600px; height: 600px;
+    background: radial-gradient(circle, rgba(212,175,55,.18) 0%, transparent 70%);
+    top: -100px; right: -150px;
+  }
+  .orb-2 {
+    width: 400px; height: 400px;
+    background: radial-gradient(circle, rgba(59,130,246,.12) 0%, transparent 70%);
+    bottom: -50px; left: -100px;
+    animation-delay: -4s;
+  }
+  .orb-3 {
+    width: 300px; height: 300px;
+    background: radial-gradient(circle, rgba(212,175,55,.08) 0%, transparent 70%);
+    top: 50%; left: 40%;
+    animation-delay: -2s; animation-duration: 12s;
+  }
+  @keyframes orb-float {
+    0%, 100% { transform: translateY(0) scale(1); }
+    50% { transform: translateY(-30px) scale(1.05); }
+  }
+
+  .hero-grid {
+    position: absolute; inset: 0; pointer-events: none; z-index: 0;
+    background-image:
+      linear-gradient(rgba(212,175,55,0.04) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(212,175,55,0.04) 1px, transparent 1px);
+    background-size: 60px 60px;
+    mask-image: radial-gradient(ellipse 80% 80% at 50% 50%, black, transparent);
+  }
+
+  .hero-content {
+    position: relative; z-index: 2;
+    max-width: 900px; margin: 0 auto;
+    text-align: center;
+  }
+
+  .hero-badge {
+    display: inline-flex; align-items: center; gap: 8px;
+    background: var(--gold-dim); border: 1px solid rgba(212,175,55,.3);
+    border-radius: 50px; padding: 6px 18px; margin-bottom: 32px;
+    font-size: .8rem; font-weight: 600; color: var(--gold);
+    animation: fade-up .8s ease both;
+  }
+  .badge-dot {
+    width: 6px; height: 6px; border-radius: 50%; background: var(--green);
+    box-shadow: 0 0 8px var(--green); animation: pulse-dot 2s infinite;
+  }
+  @keyframes pulse-dot { 0%,100%{opacity:1} 50%{opacity:.4} }
+
+  .hero-title {
+    font-size: clamp(2.6rem, 6vw, 5rem);
+    font-weight: 900; line-height: 1.1;
+    letter-spacing: -1.5px; margin-bottom: 24px;
+    animation: fade-up .8s .1s ease both;
+  }
+  .hero-title em {
+    font-style: normal;
+    background: linear-gradient(135deg, var(--gold), var(--gold-light), #fff8dc);
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+
+  .hero-subtitle {
+    font-size: clamp(1rem, 2.5vw, 1.2rem);
+    color: var(--text-muted); line-height: 1.8; max-width: 600px;
+    margin: 0 auto 48px; font-weight: 400;
+    animation: fade-up .8s .2s ease both;
+  }
+
+  .live-ticker {
+    display: inline-flex; align-items: center; gap: 12px;
+    background: rgba(255,255,255,.04); border: 1px solid var(--glass-border);
+    backdrop-filter: blur(20px); border-radius: 50px;
+    padding: 12px 24px; margin-bottom: 48px;
+    animation: fade-up .8s .3s ease both;
+    box-shadow: 0 8px 40px rgba(0,0,0,.3);
+    flex-wrap: wrap; justify-content: center;
+  }
+  .ticker-label { font-size: .75rem; color: var(--text-dim); font-weight: 500; }
+  .ticker-price {
+    font-size: 1.4rem; font-weight: 800;
+    letter-spacing: -1px; color: var(--gold);
+    font-variant-numeric: tabular-nums;
+    transition: color .3s;
+  }
+  .ticker-change {
+    font-size: .8rem; font-weight: 700;
+    padding: 3px 10px; border-radius: 50px;
+    background: rgba(34,197,94,.15); color: var(--green);
+    transition: all .3s;
+  }
+  .ticker-change.down { background: rgba(239,68,68,.15); color: var(--red); }
+  .ticker-live {
+    display: flex; align-items: center; gap: 5px;
+    font-size: .7rem; color: var(--green); font-weight: 600;
+  }
+  .ticker-live::before {
+    content: ''; width: 6px; height: 6px; border-radius: 50%;
+    background: var(--green); animation: pulse-dot 1.5s infinite;
+  }
+
+  .hero-ctas {
+    display: flex; gap: 16px; justify-content: center; flex-wrap: wrap;
+    animation: fade-up .8s .4s ease both;
+  }
+  .btn-primary {
+    display: inline-flex; align-items: center; gap: 8px;
+    background: linear-gradient(135deg, var(--gold), #b8940f);
+    color: #0A0F1E; font-weight: 800; font-size: 1rem;
+    padding: 14px 32px; border-radius: 50px; text-decoration: none;
+    box-shadow: 0 0 30px var(--gold-glow), 0 4px 15px rgba(0,0,0,.3);
+    transition: transform .2s, box-shadow .3s;
+    font-family: 'Vazirmatn', sans-serif;
+  }
+  .btn-primary:hover { transform: translateY(-3px); box-shadow: 0 0 50px var(--gold-glow); }
+  .btn-secondary {
+    display: inline-flex; align-items: center; gap: 8px;
+    background: var(--glass); border: 1px solid var(--glass-border);
+    color: var(--text); font-weight: 600; font-size: 1rem;
+    padding: 14px 32px; border-radius: 50px; text-decoration: none;
+    backdrop-filter: blur(12px);
+    transition: background .2s, border-color .2s, transform .2s;
+    font-family: 'Vazirmatn', sans-serif;
+  }
+  .btn-secondary:hover { background: var(--glass-hover); border-color: var(--gold); transform: translateY(-2px); }
+
+  /* Floating cards */
+  .hero-float-cards {
+    position: absolute; inset: 0; pointer-events: none; z-index: 1;
+  }
+  .float-card {
+    position: absolute;
+    background: rgba(255,255,255,.05);
+    border: 1px solid var(--glass-border);
+    backdrop-filter: blur(20px);
+    border-radius: 14px; padding: 14px 18px;
+    display: flex; align-items: center; gap: 10px;
+    box-shadow: 0 8px 32px rgba(0,0,0,.3);
+    font-size: .8rem;
+    animation: float-card-anim 6s ease-in-out infinite;
+  }
+  .float-card:nth-child(1) { top: 22%; right: 4%; animation-delay: 0s; }
+  .float-card:nth-child(2) { top: 55%; left: 3%; animation-delay: -3s; }
+  .float-card:nth-child(3) { bottom: 20%; right: 8%; animation-delay: -1.5s; animation-duration: 7s; }
+  @keyframes float-card-anim {
+    0%,100%{transform:translateY(0)} 50%{transform:translateY(-12px)}
+  }
+  .fc-icon { font-size: 1.2rem; }
+  .fc-label { color: var(--text-dim); font-size: .7rem; }
+  .fc-value { color: var(--text); font-weight: 700; font-size: .9rem; }
+  .fc-sub { color: var(--green); font-size: .7rem; font-weight: 600; }
+  .fc-sub.neg { color: var(--red); }
+
+  /* ───── SECTION BASE ───── */
+  section { position: relative; z-index: 2; }
+  .container { max-width: 1100px; margin: 0 auto; padding: 0 24px; }
+
+  .section-eyebrow {
+    font-size: .75rem; font-weight: 700; letter-spacing: 3px;
+    color: var(--gold); text-transform: uppercase; margin-bottom: 12px;
+  }
+  .section-title {
+    font-size: clamp(1.8rem, 4vw, 2.8rem);
+    font-weight: 900; line-height: 1.15; letter-spacing: -1px;
+    margin-bottom: 16px;
+  }
+  .section-sub {
+    color: var(--text-muted); font-size: 1rem; line-height: 1.7;
+    max-width: 560px;
+  }
+
+  /* ───── STATS BAR ───── */
+  .stats-bar {
+    background: var(--glass); border-top: 1px solid var(--glass-border);
+    border-bottom: 1px solid var(--glass-border);
+    backdrop-filter: blur(20px); padding: 28px 0;
+  }
+  .stats-grid {
+    display: grid; grid-template-columns: repeat(4, 1fr);
+    gap: 0; text-align: center;
+  }
+  .stat-item { padding: 8px 0; position: relative; }
+  .stat-item:not(:last-child)::after {
+    content: ''; position: absolute; left: 0; top: 10%; bottom: 10%;
+    width: 1px; background: var(--glass-border);
+  }
+  .stat-number {
+    font-size: 2rem; font-weight: 900; color: var(--gold);
+    letter-spacing: -1px; display: block;
+  }
+  .stat-label { font-size: .78rem; color: var(--text-dim); margin-top: 4px; }
+
+  /* ───── HOW IT WORKS ───── */
+  .how { padding: 100px 0; }
+  .how-header { text-align: center; margin-bottom: 64px; }
+  .how-header .section-sub { margin: 0 auto; }
+  .steps-grid {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px;
+  }
+  .step-card {
+    background: var(--glass); border: 1px solid var(--glass-border);
+    border-radius: var(--radius); padding: 36px 28px;
+    position: relative; overflow: hidden;
+    transition: transform .3s, border-color .3s, box-shadow .3s;
+    cursor: default;
+  }
+  .step-card::before {
+    content: ''; position: absolute; inset: 0;
+    background: linear-gradient(135deg, var(--gold-dim), transparent);
+    opacity: 0; transition: opacity .3s;
+  }
+  .step-card:hover { transform: translateY(-6px); border-color: rgba(212,175,55,.4); box-shadow: 0 20px 60px rgba(0,0,0,.3); }
+  .step-card:hover::before { opacity: 1; }
+  .step-num {
+    font-size: 3.5rem; font-weight: 900; color: rgba(212,175,55,.12);
+    line-height: 1; margin-bottom: 20px; letter-spacing: -2px;
+    position: relative; z-index: 1;
+  }
+  .step-icon { font-size: 1.8rem; margin-bottom: 16px; position: relative; z-index: 1; }
+  .step-title { font-size: 1.05rem; font-weight: 700; margin-bottom: 10px; position: relative; z-index: 1; }
+  .step-desc { font-size: .875rem; color: var(--text-muted); line-height: 1.7; position: relative; z-index: 1; }
+
+  /* ───── SIGNAL PREVIEW ───── */
+  .signals-section { padding: 80px 0; background: linear-gradient(180deg, transparent, rgba(212,175,55,.03), transparent); }
+  .signals-inner {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 60px; align-items: center;
+  }
+  .signal-card-demo {
+    background: var(--surface); border: 1px solid var(--glass-border);
+    border-radius: var(--radius); overflow: hidden;
+    box-shadow: 0 40px 100px rgba(0,0,0,.5);
+  }
+  .scd-header {
+    background: linear-gradient(135deg, rgba(212,175,55,.15), rgba(212,175,55,.05));
+    border-bottom: 1px solid var(--glass-border);
+    padding: 14px 20px;
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .scd-title { font-size: .8rem; font-weight: 700; color: var(--gold); }
+  .scd-badge {
+    font-size: .65rem; font-weight: 700; padding: 3px 10px;
+    border-radius: 50px; background: rgba(34,197,94,.2); color: var(--green);
+  }
+  .scd-body { padding: 20px; }
+  .scd-divider { height: 1px; background: var(--glass-border); margin: 14px 0; }
+  .scd-row {
+    display: flex; justify-content: space-between; align-items: center;
+    margin-bottom: 10px; font-size: .82rem;
+  }
+  .scd-row:last-child { margin-bottom: 0; }
+  .scd-lbl { color: var(--text-dim); }
+  .scd-val { font-weight: 700; }
+  .scd-val.buy { color: var(--green); }
+  .scd-val.tp { color: var(--gold); }
+  .scd-val.sl { color: var(--red); }
+  .score-bar { height: 4px; background: rgba(255,255,255,.06); border-radius: 2px; margin-top: 8px; }
+  .score-fill { height: 100%; border-radius: 2px; background: linear-gradient(90deg, var(--gold), var(--gold-light)); }
+  .scd-footer { padding: 14px 20px; border-top: 1px solid var(--glass-border); font-size: .72rem; color: var(--text-dim); text-align: center; }
+
+  /* ───── TRADE CHART ───── */
+  .chart-section { padding: 80px 0; }
+  .chart-header { text-align: center; margin-bottom: 48px; }
+  .chart-header .section-sub { margin: 0 auto; }
+  .chart-wrapper {
+    background: var(--surface); border: 1px solid var(--glass-border);
+    border-radius: var(--radius); overflow: hidden;
+    box-shadow: 0 24px 80px rgba(0,0,0,.4);
+  }
+  .chart-topbar {
+    padding: 14px 20px; border-bottom: 1px solid var(--glass-border);
+    display: flex; align-items: center; justify-content: space-between; gap: 16px;
+    flex-wrap: wrap;
+  }
+  .chart-topbar-left { display: flex; align-items: center; gap: 12px; }
+  .chart-pair { font-size: .95rem; font-weight: 800; color: var(--text); }
+  .chart-price-big { font-size: 1.4rem; font-weight: 900; color: var(--gold); letter-spacing: -1px; }
+  .chart-change-tag {
+    font-size: .75rem; font-weight: 700; padding: 3px 10px; border-radius: 50px;
+    background: rgba(34,197,94,.15); color: var(--green);
+  }
+  .chart-tabs { display: flex; gap: 4px; }
+  .chart-tab {
+    font-size: .72rem; font-weight: 600; padding: 5px 12px; border-radius: 6px;
+    background: transparent; border: 1px solid transparent; color: var(--text-dim);
+    cursor: pointer; transition: all .2s; font-family: 'Vazirmatn',sans-serif;
+  }
+  .chart-tab.active { background: var(--gold-dim); border-color: rgba(212,175,55,.3); color: var(--gold); }
+  canvas#tradeChart { display: block; width: 100% !important; }
+  .chart-signals-row {
+    padding: 14px 20px; border-top: 1px solid var(--glass-border);
+    display: flex; gap: 20px; flex-wrap: wrap;
+  }
+  .cs-item { display: flex; align-items: center; gap: 8px; font-size: .78rem; color: var(--text-muted); }
+  .cs-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+
+  /* ───── FEATURES ───── */
+  .features { padding: 80px 0; }
+  .features-header { text-align: center; margin-bottom: 56px; }
+  .features-grid {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px;
+  }
+  .feat-card {
+    background: var(--glass); border: 1px solid var(--glass-border);
+    border-radius: var(--radius); padding: 28px 24px;
+    transition: transform .3s, border-color .3s, box-shadow .3s;
+    cursor: default;
+  }
+  .feat-card:hover { transform: translateY(-5px); border-color: rgba(212,175,55,.3); box-shadow: 0 20px 50px rgba(0,0,0,.3); }
+  .feat-icon {
+    width: 48px; height: 48px; border-radius: 12px;
+    background: var(--gold-dim); border: 1px solid rgba(212,175,55,.2);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 1.3rem; margin-bottom: 18px;
+  }
+  .feat-title { font-size: .95rem; font-weight: 700; margin-bottom: 8px; }
+  .feat-desc { font-size: .825rem; color: var(--text-muted); line-height: 1.7; }
+
+  /* ───── ABOUT ───── */
+  .about { padding: 100px 0; background: linear-gradient(180deg, transparent, rgba(212,175,55,.02), transparent); }
+  .about-inner {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 80px; align-items: center;
+  }
+  .about-pills { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 28px; }
+  .about-pill {
+    background: var(--gold-dim); border: 1px solid rgba(212,175,55,.25);
+    color: var(--gold); font-size: .75rem; font-weight: 600;
+    padding: 5px 14px; border-radius: 50px;
+  }
+  .about-highlight {
+    font-size: 1.5rem; font-weight: 900; color: var(--gold); letter-spacing: -0.5px;
+    border-right: 3px solid var(--gold); padding-right: 20px;
+    line-height: 1.4; margin-bottom: 24px;
+  }
+  .about-text { font-size: .9rem; color: var(--text-muted); line-height: 1.9; margin-bottom: 16px; }
+  .about-list { list-style: none; display: flex; flex-direction: column; gap: 10px; }
+  .about-list li {
+    display: flex; align-items: center; gap: 10px;
+    font-size: .875rem; color: var(--text-muted);
+  }
+  .about-list li::before { content: '✦'; color: var(--gold); font-size: .6rem; flex-shrink: 0; }
+
+  /* Team section inside about */
+  .team-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .team-card {
+    background: var(--glass); border: 1px solid var(--glass-border);
+    border-radius: var(--radius-sm); padding: 20px;
+    text-align: center;
+    transition: border-color .3s, transform .3s;
+  }
+  .team-card:hover { border-color: rgba(212,175,55,.3); transform: translateY(-3px); }
+  .team-avatar {
+    width: 52px; height: 52px; border-radius: 50%;
+    background: linear-gradient(135deg, var(--gold-dim), rgba(212,175,55,.05));
+    border: 1px solid rgba(212,175,55,.25);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 1.4rem; margin: 0 auto 12px;
+  }
+  .team-name { font-size: .85rem; font-weight: 700; margin-bottom: 4px; }
+  .team-role { font-size: .72rem; color: var(--text-dim); }
+
+  /* ───── PRICING ───── */
+  .pricing { padding: 100px 0; text-align: center; }
+  .pricing-header { margin-bottom: 56px; }
+  .pricing-card {
+    max-width: 460px; margin: 0 auto;
+    background: linear-gradient(145deg, var(--surface), var(--surface2));
+    border: 1px solid rgba(212,175,55,.3);
+    border-radius: 24px; padding: 48px 40px;
+    position: relative; overflow: hidden;
+    box-shadow: 0 40px 100px rgba(0,0,0,.4), 0 0 0 1px rgba(212,175,55,.1);
+  }
+  .pricing-card::before {
+    content: ''; position: absolute; top: -80px; left: 50%; transform: translateX(-50%);
+    width: 200px; height: 200px; border-radius: 50%;
+    background: radial-gradient(circle, rgba(212,175,55,.2), transparent 70%);
+    pointer-events: none;
+  }
+  .pricing-badge {
+    display: inline-block; background: var(--gold-dim); border: 1px solid rgba(212,175,55,.3);
+    color: var(--gold); font-size: .7rem; font-weight: 700;
+    padding: 5px 16px; border-radius: 50px; letter-spacing: 2px; margin-bottom: 24px;
+  }
+  .pricing-price {
+    font-size: 4rem; font-weight: 900; color: var(--gold);
+    letter-spacing: -2px; line-height: 1;
+  }
+  .pricing-price sup { font-size: 1.5rem; vertical-align: top; margin-top: .5rem; letter-spacing: 0; }
+  .pricing-period { color: var(--text-dim); font-size: .85rem; margin-top: 8px; margin-bottom: 32px; }
+  .pricing-features { list-style: none; text-align: right; margin-bottom: 36px; }
+  .pricing-features li {
+    display: flex; align-items: center; gap: 10px;
+    padding: 10px 0; border-bottom: 1px solid var(--glass-border);
+    font-size: .9rem; color: var(--text-muted);
+  }
+  .pricing-features li:last-child { border-bottom: none; }
+  .pricing-features li::before { content: '✦'; color: var(--gold); font-size: .6rem; flex-shrink: 0; margin-right: auto; }
+  .pricing-note { font-size: .75rem; color: var(--text-dim); margin-top: 16px; }
+
+  /* ───── FAQ ───── */
+  .faq { padding: 100px 0; }
+  .faq-header { text-align: center; margin-bottom: 56px; }
+  .faq-header .section-sub { margin: 0 auto; }
+  .faq-grid { max-width: 780px; margin: 0 auto; display: flex; flex-direction: column; gap: 12px; }
+  .faq-item {
+    background: var(--glass); border: 1px solid var(--glass-border);
+    border-radius: var(--radius-sm); overflow: hidden;
+    transition: border-color .3s;
+  }
+  .faq-item.open { border-color: rgba(212,175,55,.3); }
+  .faq-q {
+    padding: 18px 22px; font-size: .9rem; font-weight: 600;
+    cursor: pointer; display: flex; justify-content: space-between; align-items: center;
+    gap: 12px; user-select: none;
+  }
+  .faq-q:hover { color: var(--gold); }
+  .faq-icon {
+    width: 22px; height: 22px; border-radius: 50%;
+    background: var(--gold-dim); border: 1px solid rgba(212,175,55,.2);
+    display: flex; align-items: center; justify-content: center;
+    font-size: .7rem; color: var(--gold); flex-shrink: 0;
+    transition: transform .3s, background .3s;
+  }
+  .faq-item.open .faq-icon { transform: rotate(45deg); background: var(--gold); color: #0A0F1E; }
+  .faq-a {
+    max-height: 0; overflow: hidden;
+    transition: max-height .4s ease, padding .4s ease;
+    font-size: .855rem; color: var(--text-muted); line-height: 1.8;
+  }
+  .faq-item.open .faq-a { max-height: 400px; }
+  .faq-a-inner { padding: 0 22px 18px; }
+
+  /* ───── TRUST ───── */
+  .trust { padding: 80px 0; }
+  .trust-header { text-align: center; margin-bottom: 56px; }
+  .trust-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+  .trust-item {
+    background: var(--glass); border: 1px solid var(--glass-border);
+    border-radius: var(--radius); padding: 28px 24px; text-align: center;
+  }
+  .trust-icon { font-size: 2rem; margin-bottom: 14px; }
+  .trust-title { font-size: .9rem; font-weight: 700; margin-bottom: 8px; }
+  .trust-desc { font-size: .8rem; color: var(--text-muted); line-height: 1.6; }
+
+  /* ───── DISCLAIMER ───── */
+  .disclaimer {
+    background: rgba(239,68,68,.04); border: 1px solid rgba(239,68,68,.1);
+    border-radius: var(--radius-sm); padding: 16px 20px;
+    font-size: .78rem; color: var(--text-dim); line-height: 1.7;
+    max-width: 700px; margin: 0 auto;
+    display: flex; gap: 10px; align-items: flex-start;
+  }
+  .disclaimer-icon { flex-shrink: 0; color: #f59e0b; }
+
+  /* ───── CTA FINAL ───── */
+  .cta-final {
+    padding: 100px 0; text-align: center; position: relative;
+  }
+  .cta-final::before {
+    content: ''; position: absolute; inset: 0;
+    background: radial-gradient(ellipse 60% 60% at 50% 0%, rgba(212,175,55,.08), transparent);
+    pointer-events: none;
+  }
+  .cta-final .section-sub { margin: 0 auto 40px; }
+  .cta-buttons { display: flex; gap: 16px; justify-content: center; flex-wrap: wrap; }
+  .telegram-btn {
+    display: inline-flex; align-items: center; gap: 8px;
+    background: #2AABEE; color: white; font-weight: 700;
+    padding: 14px 32px; border-radius: 50px; text-decoration: none;
+    font-size: 1rem; font-family: 'Vazirmatn', sans-serif;
+    box-shadow: 0 0 30px rgba(42,171,238,.3);
+    transition: transform .2s, box-shadow .3s;
+  }
+  .telegram-btn:hover { transform: translateY(-3px); box-shadow: 0 0 50px rgba(42,171,238,.4); }
+
+  /* ───── FOOTER ───── */
+  footer {
+    border-top: 1px solid var(--glass-border);
+    padding: 40px 0; text-align: center;
+    color: var(--text-dim); font-size: .8rem;
+  }
+  footer .footer-logo { font-weight: 800; color: var(--text); margin-bottom: 12px; font-size: 1rem; }
+  footer .footer-logo span { color: var(--gold); }
+  footer .footer-links { display: flex; gap: 24px; justify-content: center; margin-bottom: 16px; flex-wrap: wrap; }
+  footer .footer-links a { color: var(--text-dim); text-decoration: none; transition: color .2s; }
+  footer .footer-links a:hover { color: var(--gold); }
+
+  /* ───── SCROLL REVEAL ───── */
+  .reveal {
+    opacity: 0; transform: translateY(30px);
+    transition: opacity .7s ease, transform .7s ease;
+  }
+  .reveal.visible { opacity: 1; transform: translateY(0); }
+  .reveal-delay-1 { transition-delay: .1s; }
+  .reveal-delay-2 { transition-delay: .2s; }
+  .reveal-delay-3 { transition-delay: .3s; }
+
+  @keyframes fade-up {
+    from { opacity: 0; transform: translateY(20px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  /* ───── RESPONSIVE ───── */
+  @media (max-width: 900px) {
+    nav { padding: 14px 20px; }
+    nav.scrolled { padding: 10px 20px; }
+    .nav-links { display: none; }
+    .hamburger { display: flex; }
+    .hero { padding: 100px 16px 60px; }
+    .float-card { display: none; }
+    .steps-grid, .features-grid, .trust-grid { grid-template-columns: 1fr; }
+    .signals-inner, .about-inner { grid-template-columns: 1fr; }
+    .stats-grid { grid-template-columns: repeat(2, 1fr); }
+    .stat-item:nth-child(2)::after { display: none; }
+    .pricing-card { padding: 32px 24px; }
+    .hero-title { font-size: 2.4rem; }
+    .about-highlight { font-size: 1.2rem; }
+    .team-cards { grid-template-columns: 1fr 1fr; }
+  }
+  @media (max-width: 540px) {
+    .hero-ctas, .cta-buttons { flex-direction: column; align-items: center; }
+    .team-cards { grid-template-columns: 1fr; }
+    .chart-tabs { display: none; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .orb, .float-card, .badge-dot, .ticker-live::before { animation: none; }
+    .reveal { opacity: 1; transform: none; }
+  }
+</style>
+</head>
+<body>
+
+<div id="cursor"><div id="cursor-dot"></div><div id="cursor-ring"></div></div>
+
+<!-- MOBILE MENU -->
+<div class="mobile-menu" id="mobileMenu">
+  <span class="mobile-close" onclick="toggleMenu()">✕</span>
+  <a href="#how" onclick="toggleMenu()">چگونه کار می‌کند</a>
+  <a href="#features" onclick="toggleMenu()">ویژگی‌ها</a>
+  <a href="#about" onclick="toggleMenu()">درباره ما</a>
+  <a href="#pricing" onclick="toggleMenu()">قیمت</a>
+  <a href="#faq" onclick="toggleMenu()">سوالات</a>
+  <a href="https://t.me/GoldRadar2026bot" class="btn-primary" onclick="toggleMenu()">🤖 شروع کن</a>
+</div>
+
+<!-- NAV -->
+<nav id="navbar">
+  <a href="#" class="nav-logo">
+    <div class="logo-icon">📡</div>
+    Gold<span>Radar</span>
+  </a>
+  <ul class="nav-links">
+    <li><a href="#how">چگونه کار می‌کند</a></li>
+    <li><a href="#features">ویژگی‌ها</a></li>
+    <li><a href="#about">درباره ما</a></li>
+    <li><a href="#faq">سوالات</a></li>
+    <li><a href="https://t.me/GoldRadar2026bot" class="nav-cta">شروع رایگان</a></li>
+  </ul>
+  <div class="hamburger" onclick="toggleMenu()"><span></span><span></span><span></span></div>
+</nav>
+
+<!-- HERO -->
+<div class="hero">
+  <canvas id="particles-canvas"></canvas>
+  <div class="hero-grid"></div>
+  <div class="orb orb-1"></div>
+  <div class="orb orb-2"></div>
+  <div class="orb orb-3"></div>
+
+  <div class="hero-float-cards">
+    <div class="float-card">
+      <div class="fc-icon">📊</div>
+      <div>
+        <div class="fc-label">Win Rate (30 روز)</div>
+        <div class="fc-value">78.4%</div>
+        <div class="fc-sub">↑ ۳۹ از ۵۰ سیگنال</div>
+      </div>
+    </div>
+    <div class="float-card">
+      <div class="fc-icon">⚡</div>
+      <div>
+        <div class="fc-label">آخرین سیگنال</div>
+        <div class="fc-value">XAUUSD BUY</div>
+        <div class="fc-sub">Score: 87/100</div>
+      </div>
+    </div>
+    <div class="float-card">
+      <div class="fc-icon">🎯</div>
+      <div>
+        <div class="fc-label">میانگین RR</div>
+        <div class="fc-value">1 : 3.2</div>
+        <div class="fc-sub neg">Risk Managed</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="hero-content">
+    <div class="hero-badge">
+      <span class="badge-dot"></span>
+      تیم تحلیل + هوش مصنوعی — نسل جدید سیگنال‌دهی طلا
+    </div>
+    <h1 class="hero-title">
+      سیگنال دقیق طلا<br>
+      <em>روز به روز. معامله‌گر به معامله‌گر.</em>
+    </h1>
+    <p class="hero-subtitle">
+      GoldRadar با ترکیب تحلیل تیم ترید و پردازش هوشمند بازار XAUUSD، روزانه سیگنال‌های حرفه‌ای با حد ضرر و هدف مشخص ارائه می‌دهد — بدون حدس، بدون ابهام.
+    </p>
+    <div class="live-ticker" id="liveTicker">
+      <span class="ticker-label">XAUUSD</span>
+      <span class="ticker-price" id="tickerPrice">3,327.40</span>
+      <span class="ticker-change" id="tickerChange">+12.80 (0.39%)</span>
+      <span class="ticker-live">زنده</span>
+    </div>
+    <div class="hero-ctas">
+      <a href="https://t.me/GoldRadar2026bot" class="btn-primary">🤖 ربات را شروع کن</a>
+      <a href="#how" class="btn-secondary">نحوه کار ↓</a>
+    </div>
+  </div>
+</div>
+
+<!-- STATS BAR -->
+<div class="stats-bar">
+  <div class="container">
+    <div class="stats-grid">
+      <div class="stat-item reveal">
+        <span class="stat-number" data-count="78">0</span><span class="stat-number" style="font-size:1.4rem">%</span>
+        <div class="stat-label">Win Rate میانگین</div>
+      </div>
+      <div class="stat-item reveal reveal-delay-1">
+        <span class="stat-number">۱–۳</span>
+        <div class="stat-label">سیگنال در روز</div>
+      </div>
+      <div class="stat-item reveal reveal-delay-2">
+        <span class="stat-number">4</span>
+        <div class="stat-label">روز فعال در هفته</div>
+      </div>
+      <div class="stat-item reveal reveal-delay-3">
+        <span class="stat-number" data-count="10">0</span><span class="stat-number" style="font-size:1.4rem">$</span>
+        <div class="stat-label">اشتراک ماهانه</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- HOW IT WORKS -->
+<section class="how" id="how">
+  <div class="container">
+    <div class="how-header reveal">
+      <div class="section-eyebrow">فرآیند</div>
+      <h2 class="section-title">از ثبت‌نام تا اولین سیگنال</h2>
+      <p class="section-sub">سه قدم ساده برای دسترسی به سیگنال‌های حرفه‌ای XAUUSD</p>
+    </div>
+    <div class="steps-grid">
+      <div class="step-card reveal">
+        <div class="step-num">01</div>
+        <div class="step-icon">🤖</div>
+        <div class="step-title">ربات را شروع کن</div>
+        <div class="step-desc">وارد @GoldRadar2026bot شوید و با زدن /start فرآیند ثبت‌نام را آغاز کنید. رابط کاربری فارسی و ساده.</div>
+      </div>
+      <div class="step-card reveal reveal-delay-1">
+        <div class="step-num">02</div>
+        <div class="step-icon">💳</div>
+        <div class="step-title">اشتراک تهیه کن</div>
+        <div class="step-desc">پرداخت ۱۰ USDT از طریق شبکه دلخواه (BSC، TON، Arbitrum، Polygon یا Solana) و ارسال رسید به ربات.</div>
+      </div>
+      <div class="step-card reveal reveal-delay-2">
+        <div class="step-num">03</div>
+        <div class="step-icon">📊</div>
+        <div class="step-title">سیگنال دریافت کن</div>
+        <div class="step-desc">پس از تایید، دسترسی به کانال سیگنال و اخبار فعال می‌شود. سیگنال‌های دقیق با TP، SL و تحلیل کامل.</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- SIGNAL PREVIEW -->
+<section class="signals-section">
+  <div class="container">
+    <div class="signals-inner">
+      <div class="reveal">
+        <div class="section-eyebrow">نمونه سیگنال</div>
+        <h2 class="section-title">شفاف، دقیق، قابل اجرا</h2>
+        <p class="section-sub" style="margin-bottom:24px">هر سیگنال شامل نقطه ورود، حد ضرر مشخص، سه هدف سود و نسبت ریسک به بازده است. ترکیب نظر تیم تحلیل و پردازش الگوریتمی.</p>
+        <ul style="list-style:none;display:flex;flex-direction:column;gap:10px">
+          <li style="display:flex;gap:10px;align-items:center;font-size:.875rem;color:var(--text-muted)"><span style="color:var(--gold)">✦</span> تحلیل تکنیکال + Market Structure + Liquidity</li>
+          <li style="display:flex;gap:10px;align-items:center;font-size:.875rem;color:var(--text-muted)"><span style="color:var(--gold)">✦</span> امتیازدهی Score از ۱۰۰ برای هر سیگنال</li>
+          <li style="display:flex;gap:10px;align-items:center;font-size:.875rem;color:var(--text-muted)"><span style="color:var(--gold)">✦</span> پوشش SPOT و Futures</li>
+          <li style="display:flex;gap:10px;align-items:center;font-size:.875rem;color:var(--text-muted)"><span style="color:var(--gold)">✦</span> گزارش عملکرد و Win Rate ماهانه</li>
+        </ul>
+      </div>
+      <div class="reveal reveal-delay-1">
+        <div class="signal-card-demo">
+          <div class="scd-header">
+            <div class="scd-title">🏅 SPOT Signal | XAUUSD 🟢</div>
+            <div class="scd-badge">● LIVE</div>
+          </div>
+          <div class="scd-body">
+            <div class="scd-row"><span class="scd-lbl">Direction</span><span class="scd-val buy">🟢 BUY</span></div>
+            <div class="scd-row"><span class="scd-lbl">Entry Zone</span><span class="scd-val">3,315 – 3,320</span></div>
+            <div class="scd-divider"></div>
+            <div class="scd-row"><span class="scd-lbl">Stop Loss</span><span class="scd-val sl">3,295</span></div>
+            <div class="scd-row"><span class="scd-lbl">TP1</span><span class="scd-val tp">3,345</span></div>
+            <div class="scd-row"><span class="scd-lbl">TP2</span><span class="scd-val tp">3,370</span></div>
+            <div class="scd-row"><span class="scd-lbl">TP3</span><span class="scd-val tp">3,400</span></div>
+            <div class="scd-divider"></div>
+            <div class="scd-row"><span class="scd-lbl">Risk/Reward</span><span class="scd-val">⚖️ 1 : 3.2</span></div>
+            <div class="scd-row"><span class="scd-lbl">Score</span><span class="scd-val">87 / 100</span></div>
+            <div class="score-bar"><div class="score-fill" style="width:87%"></div></div>
+          </div>
+          <div class="scd-footer">⚠️ مدیریت ریسک الزامی است · @GoldRadar</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- TRADE CHART -->
+<section class="chart-section">
+  <div class="container">
+    <div class="chart-header reveal">
+      <div class="section-eyebrow">نمودار</div>
+      <h2 class="section-title">عملکرد سیگنال‌ها روی چارت</h2>
+      <p class="section-sub">نمایش تصویری نقاط ورود، حد ضرر و اهداف سود در بازار XAUUSD</p>
+    </div>
+    <div class="chart-wrapper reveal">
+      <div class="chart-topbar">
+        <div class="chart-topbar-left">
+          <span class="chart-pair">XAUUSD</span>
+          <span class="chart-price-big" id="chartPriceBig">3,327.40</span>
+          <span class="chart-change-tag">+0.39%</span>
+        </div>
+        <div class="chart-tabs">
+          <button class="chart-tab active" onclick="setTF(this,'H4')">H4</button>
+          <button class="chart-tab" onclick="setTF(this,'D1')">D1</button>
+          <button class="chart-tab" onclick="setTF(this,'W1')">W1</button>
+        </div>
+      </div>
+      <canvas id="tradeChart" height="320"></canvas>
+      <div class="chart-signals-row">
+        <div class="cs-item"><div class="cs-dot" style="background:#22c55e"></div> نقطه ورود BUY</div>
+        <div class="cs-item"><div class="cs-dot" style="background:var(--gold)"></div> اهداف TP</div>
+        <div class="cs-item"><div class="cs-dot" style="background:#ef4444"></div> حد ضرر SL</div>
+        <div class="cs-item"><div class="cs-dot" style="background:rgba(255,255,255,.3)"></div> قیمت بازار</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- FEATURES -->
+<section class="features" id="features">
+  <div class="container">
+    <div class="features-header reveal">
+      <div class="section-eyebrow">ویژگی‌ها</div>
+      <h2 class="section-title">هر آنچه یک معامله‌گر نیاز دارد</h2>
+    </div>
+    <div class="features-grid">
+      <div class="feat-card reveal">
+        <div class="feat-icon">☀️</div>
+        <div class="feat-title">خلاصه روزانه بازار</div>
+        <div class="feat-desc">هر روز صبح Bias بازار، Market Sentiment و وضعیت DXY در کانال منتشر می‌شود.</div>
+      </div>
+      <div class="feat-card reveal reveal-delay-1">
+        <div class="feat-icon">📅</div>
+        <div class="feat-title">تقویم اقتصادی طلا</div>
+        <div class="feat-desc">رویدادهای کلیدی USD و XAU با سطح تأثیر بالا و متوسط، برای برنامه‌ریزی دقیق‌تر معاملات.</div>
+      </div>
+      <div class="feat-card reveal reveal-delay-2">
+        <div class="feat-icon">📰</div>
+        <div class="feat-title">اخبار و تحلیل روزانه</div>
+        <div class="feat-desc">گزارش تحلیلی روزانه بازار طلا ساعت ۸ صبح تهران منتشر می‌شود.</div>
+      </div>
+      <div class="feat-card reveal">
+        <div class="feat-icon">🔐</div>
+        <div class="feat-title">دسترسی خصوصی</div>
+        <div class="feat-desc">لینک‌های ورود به کانال شخصی‌سازی‌شده است. اشتراک قابل انتقال نیست و امنیت حساب شما حفظ می‌شود.</div>
+      </div>
+      <div class="feat-card reveal reveal-delay-1">
+        <div class="feat-icon">📨</div>
+        <div class="feat-title">پشتیبانی تیکتینگ</div>
+        <div class="feat-desc">سیستم تیکت مستقیم در ربات. سوال یا مشکل دارید؟ پاسخ سریع از تیم پشتیبانی.</div>
+      </div>
+      <div class="feat-card reveal reveal-delay-2">
+        <div class="feat-icon">📊</div>
+        <div class="feat-title">گزارش عملکرد ماهانه</div>
+        <div class="feat-desc">هر ماه گزارش کامل Win Rate و Profit Factor منتشر می‌شود. شفافیت کامل در عملکرد.</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ABOUT -->
+<section class="about" id="about">
+  <div class="container">
+    <div class="about-inner">
+      <div class="reveal">
+        <div class="section-eyebrow">درباره ما</div>
+        <div class="about-highlight">تحلیل محور. ریسک‌مدار. شفاف.</div>
+        <p class="about-text">
+          GoldRadar یک سرویس تخصصی تحلیل و ارائه سیگنال‌های معاملاتی بازار جهانی طلا (XAUUSD) است که با هدف ارائه فرصت‌های معاملاتی منتخب، مدیریت ریسک اصولی و افزایش شفافیت در تصمیم‌گیری معامله‌گران ایجاد شده است.
+        </p>
+        <p class="about-text">
+          ما با بهره‌گیری از تحلیل تکنیکال، ساختار بازار (Market Structure)، نقدینگی (Liquidity)، حجم معاملات (Volume Analysis)، مدیریت ریسک و بررسی رویدادهای اقتصادی، سناریوهای معاملاتی باکیفیت را در اختیار اعضا قرار می‌دهیم.
+        </p>
+        <p class="about-text" style="color:var(--gold);font-weight:600">
+          هدف ما ارسال تعداد زیادی سیگنال نیست؛ بلکه ارائه فرصت‌های محدود اما باکیفیت است.
+        </p>
+        <div class="about-pills">
+          <span class="about-pill">تحلیل تکنیکال</span>
+          <span class="about-pill">Market Structure</span>
+          <span class="about-pill">Liquidity</span>
+          <span class="about-pill">Volume Analysis</span>
+          <span class="about-pill">Risk Management</span>
+          <span class="about-pill">رویدادهای اقتصادی</span>
+        </div>
+      </div>
+      <div class="reveal reveal-delay-1">
+        <p style="font-size:.8rem;color:var(--text-dim);margin-bottom:20px;font-weight:600;letter-spacing:2px;text-transform:uppercase">تیم GoldRadar</p>
+        <div class="team-cards">
+          <div class="team-card">
+            <div class="team-avatar">📈</div>
+            <div class="team-name">تیم تحلیل</div>
+            <div class="team-role">Technical Analyst</div>
+          </div>
+          <div class="team-card">
+            <div class="team-avatar">🤖</div>
+            <div class="team-name">موتور AI</div>
+            <div class="team-role">Signal Engine</div>
+          </div>
+          <div class="team-card">
+            <div class="team-avatar">📰</div>
+            <div class="team-name">تیم خبر</div>
+            <div class="team-role">Market News</div>
+          </div>
+          <div class="team-card">
+            <div class="team-avatar">🎯</div>
+            <div class="team-name">مدیریت ریسک</div>
+            <div class="team-role">Risk Management</div>
+          </div>
+        </div>
+        <div style="margin-top:20px;background:var(--glass);border:1px solid var(--glass-border);border-radius:var(--radius-sm);padding:16px 18px;">
+          <p style="font-size:.8rem;color:var(--text-dim);line-height:1.7">
+            GoldRadar بروکر، صرافی یا پلتفرم معاملاتی نیست و هیچ‌گونه دخالتی در اجرای معاملات کاربران ندارد. مسئولیت انجام معاملات به طور کامل بر عهده کاربر است.
+          </p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- PRICING -->
+<section class="pricing" id="pricing">
+  <div class="container">
+    <div class="pricing-header reveal">
+      <div class="section-eyebrow">قیمت‌گذاری</div>
+      <h2 class="section-title">ساده، بدون تعجب</h2>
+      <p class="section-sub" style="margin:0 auto">یک پلن. همه چیز داخل آن. بدون هزینه پنهان.</p>
+    </div>
+    <div class="pricing-card reveal">
+      <div class="pricing-badge">اشتراک ماهانه</div>
+      <div class="pricing-price"><sup>$</sup>10</div>
+      <div class="pricing-period">USDT — هر ماه</div>
+      <ul class="pricing-features">
+        <li>دسترسی به کانال سیگنال XAUUSD</li>
+        <li>۱ تا ۳ سیگنال روزانه در ۴ روز هفته</li>
+        <li>کانال اخبار و تحلیل روزانه</li>
+        <li>تقویم اقتصادی طلا</li>
+        <li>خلاصه روزانه بازار</li>
+        <li>پشتیبانی مستقیم در ربات</li>
+        <li>گزارش عملکرد ماهانه</li>
+      </ul>
+      <a href="https://t.me/GoldRadar2026bot" class="btn-primary" style="width:100%;justify-content:center;font-size:1.05rem">
+        🤖 شروع با ربات تلگرام
+      </a>
+      <div class="pricing-note">پرداخت از طریق BSC، TON، Arbitrum، Polygon یا Solana</div>
+    </div>
+    <div style="margin-top:32px" class="reveal">
+      <div class="disclaimer">
+        <span class="disclaimer-icon">⚠️</span>
+        <span>تمامی سیگنال‌ها صرفاً جنبه تحلیلی دارند. GoldRadar هیچ‌گونه تضمینی برای سود یا جلوگیری از زیان ارائه نمی‌دهد. مدیریت سرمایه و ریسک بر عهده کاربر است.</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- FAQ -->
+<section class="faq" id="faq">
+  <div class="container">
+    <div class="faq-header reveal">
+      <div class="section-eyebrow">سوالات متداول</div>
+      <h2 class="section-title">پاسخ سوال‌های شما</h2>
+      <p class="section-sub">قوانین، نحوه استفاده و جزئیات سرویس را اینجا بخوانید</p>
+    </div>
+    <div class="faq-grid">
+
+      <div class="faq-item reveal">
+        <div class="faq-q" onclick="toggleFaq(this)">
+          <span>GoldRadar سود را تضمین می‌کند؟</span>
+          <div class="faq-icon">+</div>
+        </div>
+        <div class="faq-a"><div class="faq-a-inner">خیر. GoldRadar صرفاً ارائه‌دهنده تحلیل‌ها و سیگنال‌های معاملاتی است و هیچ‌گونه تضمینی برای سود یا جلوگیری از زیان ارائه نمی‌دهد. بازارهای مالی دارای ریسک بالا هستند و ممکن است بخشی یا تمام سرمایه از دست برود. تمامی تصمیمات معاملاتی بر عهده شخص کاربر است.</div></div>
+      </div>
+
+      <div class="faq-item reveal reveal-delay-1">
+        <div class="faq-q" onclick="toggleFaq(this)">
+          <span>روزانه چند سیگنال دریافت می‌کنم؟</span>
+          <div class="faq-icon">+</div>
+        </div>
+        <div class="faq-a"><div class="faq-a-inner">میانگین سیگنال‌های منتشرشده بین ۱ تا ۳ سیگنال در روز و حدود ۴ روز در هفته است. تعداد سیگنال‌ها بسته به شرایط بازار ممکن است کمتر یا بیشتر باشد. هدف ما کیفیت است، نه کمیت.</div></div>
+      </div>
+
+      <div class="faq-item reveal reveal-delay-2">
+        <div class="faq-q" onclick="toggleFaq(this)">
+          <span>برای استفاده از سیگنال‌ها به چه چیزی نیاز دارم؟</span>
+          <div class="faq-icon">+</div>
+        </div>
+        <div class="faq-a"><div class="faq-a-inner">کاربران برای استفاده از سیگنال‌ها باید دارای حساب فعال در بروکرها یا پلتفرم‌های معاملاتی بین‌المللی باشند. GoldRadar هیچ‌گونه مسئولیتی در قبال بروکرها، پلتفرم‌های معاملاتی یا کیف پول‌های دیجیتال ندارد.</div></div>
+      </div>
+
+      <div class="faq-item reveal">
+        <div class="faq-q" onclick="toggleFaq(this)">
+          <span>آیا امکان بازگشت وجه وجود دارد؟</span>
+          <div class="faq-icon">+</div>
+        </div>
+        <div class="faq-a"><div class="faq-a-inner">پس از فعال‌سازی اشتراک، امکان بازگشت وجه وجود ندارد؛ مگر در مواردی که مطابق قوانین لازم‌الاجرای جمهوری اسلامی ایران الزام قانونی وجود داشته باشد. فعال‌سازی اشتراک تنها پس از تایید پرداخت انجام می‌شود.</div></div>
+      </div>
+
+      <div class="faq-item reveal reveal-delay-1">
+        <div class="faq-q" onclick="toggleFaq(this)">
+          <span>آیا می‌توانم اشتراکم را به دیگری منتقل کنم؟</span>
+          <div class="faq-icon">+</div>
+        </div>
+        <div class="faq-a"><div class="faq-a-inner">خیر. اشتراک قابل انتقال به دیگران نیست. تمامی محتوا، تحلیل‌ها و سیگنال‌های منتشرشده متعلق به GoldRadar است و بازنشر یا فروش مجدد آن‌ها بدون مجوز ممنوع بوده و منجر به تعلیق حساب می‌شود.</div></div>
+      </div>
+
+      <div class="faq-item reveal reveal-delay-2">
+        <div class="faq-q" onclick="toggleFaq(this)">
+          <span>اگر سیگنال را دیر دریافت کنم چه می‌شود؟</span>
+          <div class="faq-icon">+</div>
+        </div>
+        <div class="faq-a"><div class="faq-a-inner">در صورت بروز اختلالات اینترنتی، محدودیت‌های ارتباطی یا شرایط خارج از کنترل، مسئولیتی در قبال تأخیر یا عدم دریافت خدمات وجود نخواهد داشت. توصیه می‌شود همیشه با Entry Zone وارد شوید و منتظر قیمت مناسب بمانید.</div></div>
+      </div>
+
+      <div class="faq-item reveal">
+        <div class="faq-q" onclick="toggleFaq(this)">
+          <span>RR چیست و چرا اهمیت دارد؟</span>
+          <div class="faq-icon">+</div>
+        </div>
+        <div class="faq-a"><div class="faq-a-inner">RR یا Risk to Reward Ratio نسبت ریسک به سود است. مثلاً RR برابر ۱:۳ یعنی در برابر ۱ واحد ریسک، ۳ واحد سود هدف‌گذاری شده. در GoldRadar حداقل RR هر سیگنال ۱:۲.۵ است. رعایت این نسبت حتی با Win Rate متوسط هم سودآوری را ممکن می‌کند.</div></div>
+      </div>
+
+    </div>
+  </div>
+</section>
+
+<!-- TRUST -->
+<section class="trust">
+  <div class="container">
+    <div class="trust-header reveal">
+      <div class="section-eyebrow">چرا GoldRadar</div>
+      <h2 class="section-title">اعتماد بر پایه شفافیت</h2>
+    </div>
+    <div class="trust-grid">
+      <div class="trust-item reveal">
+        <div class="trust-icon">📈</div>
+        <div class="trust-title">شفافیت کامل</div>
+        <div class="trust-desc">گزارش ماهانه Win Rate منتشر می‌شود. هیچ عملکردی مخفی نمی‌ماند.</div>
+      </div>
+      <div class="trust-item reveal reveal-delay-1">
+        <div class="trust-icon">🤝</div>
+        <div class="trust-title">تیم + تکنولوژی</div>
+        <div class="trust-desc">ترکیب تخصص تیم ترید و پردازش هوشمند — نه صرفاً الگوریتم، نه صرفاً حدس انسانی.</div>
+      </div>
+      <div class="trust-item reveal reveal-delay-2">
+        <div class="trust-icon">🔒</div>
+        <div class="trust-title">حریم خصوصی</div>
+        <div class="trust-desc">اطلاعات شخصی کاربران محرمانه نگهداری می‌شود. هیچ داده‌ای به اشتراک گذاشته نمی‌شود.</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- CTA FINAL -->
+<section class="cta-final">
+  <div class="container">
+    <div class="reveal">
+      <div class="section-eyebrow">شروع کن</div>
+      <h2 class="section-title">آماده‌ای سیگنال اول را دریافت کنی؟</h2>
+      <p class="section-sub">همین الان ربات را شروع کن. اشتراک ماهانه فعال کن. و در کنار معامله‌گران حرفه‌ای XAUUSD باش.</p>
+    </div>
+    <div class="cta-buttons reveal">
+      <a href="https://t.me/GoldRadar2026bot" class="telegram-btn">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="white"><path d="M12 0C5.373 0 0 5.373 0 12s5.373 12 12 12 12-5.373 12-12S18.627 0 12 0zm5.562 8.248l-2.01 9.474c-.148.66-.537.82-1.084.51l-3-2.21-1.447 1.394c-.16.16-.295.295-.605.295l.213-3.053 5.56-5.023c.242-.213-.054-.333-.373-.12L6.91 14.9l-2.95-.92c-.64-.203-.654-.64.136-.948l11.57-4.461c.533-.194 1.001.131.896.677z"/></svg>
+        شروع در تلگرام
+      </a>
+    </div>
+  </div>
+</section>
+
+<!-- FOOTER -->
+<footer>
+  <div class="container">
+    <div class="footer-logo">Gold<span>Radar</span></div>
+    <div class="footer-links">
+      <a href="https://t.me/GoldRadar2026bot">ربات تلگرام</a>
+      <a href="https://t.me/+W1TAgfOMZ4YxMGRh">کانال سیگنال</a>
+      <a href="https://t.me/+M5EhQcZ3ZA8xNTAx">کانال اخبار</a>
+      <a href="#faq">قوانین و مقررات</a>
+    </div>
+    <div>© 2026 GoldRadar · XAUUSD Trading Intelligence · سیگنال‌ها صرفاً تحلیلی هستند</div>
+  </div>
+</footer>
+
+<script>
+// ── Cursor ──
+const dot = document.getElementById('cursor-dot');
+const ring = document.getElementById('cursor-ring');
+let mx=0,my=0,rx=0,ry=0;
+document.addEventListener('mousemove',e=>{mx=e.clientX;my=e.clientY;});
+function animCursor(){
+  dot.style.left=mx+'px';dot.style.top=my+'px';
+  rx+=(mx-rx)*.12;ry+=(my-ry)*.12;
+  ring.style.left=rx+'px';ring.style.top=ry+'px';
+  requestAnimationFrame(animCursor);
+}
+animCursor();
+document.querySelectorAll('a,button,.step-card,.feat-card,.team-card').forEach(el=>{
+  el.addEventListener('mouseenter',()=>{ring.style.width='52px';ring.style.height='52px';ring.style.borderColor='var(--gold)';});
+  el.addEventListener('mouseleave',()=>{ring.style.width='36px';ring.style.height='36px';ring.style.borderColor='rgba(212,175,55,0.35)';});
+});
+
+// ── Nav scroll ──
+window.addEventListener('scroll',()=>{
+  document.getElementById('navbar').classList.toggle('scrolled',window.scrollY>40);
+});
+
+// ── Mobile menu ──
+function toggleMenu(){document.getElementById('mobileMenu').classList.toggle('open');}
+
+// ── Scroll Reveal ──
+const reveals=document.querySelectorAll('.reveal');
+const io=new IntersectionObserver(entries=>{
+  entries.forEach(e=>{if(e.isIntersecting){e.target.classList.add('visible');io.unobserve(e.target);}});
+},{threshold:.12});
+reveals.forEach(el=>io.observe(el));
+
+// ── Live ticker ──
+const prices=[3327.40,3328.15,3326.80,3329.50,3327.90,3330.20,3328.75,3331.00,3329.40,3332.10];
+const base=3315.00;let pi=0;
+function updateTicker(){
+  pi=(pi+1)%prices.length;const p=prices[pi];
+  const diff=(p-base).toFixed(2);const pct=((p-base)/base*100).toFixed(2);const up=diff>0;
+  document.getElementById('tickerPrice').textContent=p.toLocaleString('en',{minimumFractionDigits:2});
+  document.getElementById('chartPriceBig').textContent=p.toLocaleString('en',{minimumFractionDigits:2});
+  const ch=document.getElementById('tickerChange');
+  ch.textContent=(up?'+':'')+diff+' ('+(up?'+':'')+pct+'%)';
+  ch.className='ticker-change'+(up?'':' down');
+  document.getElementById('tickerPrice').style.color=up?'var(--gold)':'#ef8a35';
+}
+setInterval(updateTicker,2800);
+
+// ── Count-up ──
+function countUp(el,target,dur){
+  let s=0;const step=target/(dur/16);
+  const t=setInterval(()=>{s=Math.min(s+step,target);el.textContent=Math.round(s);if(s>=target)clearInterval(t);},16);
+}
+const countIO=new IntersectionObserver(entries=>{
+  entries.forEach(e=>{if(e.isIntersecting){countUp(e.target,parseInt(e.target.dataset.count),1200);countIO.unobserve(e.target);}});
+},{threshold:.5});
+document.querySelectorAll('[data-count]').forEach(el=>countIO.observe(el));
+
+// ── Parallax orbs ──
+document.addEventListener('mousemove',e=>{
+  const x=(e.clientX/window.innerWidth-.5)*30;const y=(e.clientY/window.innerHeight-.5)*30;
+  document.querySelector('.orb-1').style.transform=`translate(${x*.5}px,${y*.5}px)`;
+  document.querySelector('.orb-2').style.transform=`translate(${-x*.3}px,${-y*.3}px)`;
+  document.querySelector('.orb-3').style.transform=`translate(${x*.8}px,${y*.8}px)`;
+});
+
+// ── GOLD PARTICLES ──
+(function(){
+  const canvas=document.getElementById('particles-canvas');
+  const ctx=canvas.getContext('2d');
+  let W,H,particles=[];
+  function resize(){W=canvas.width=window.innerWidth;H=canvas.height=canvas.parentElement.offsetHeight||window.innerHeight;}
+  resize();window.addEventListener('resize',()=>{resize();init();});
+  function rand(a,b){return a+Math.random()*(b-a);}
+  class Particle{
+    constructor(){this.reset();}
+    reset(){
+      this.x=rand(0,W);this.y=rand(0,H);
+      this.r=rand(.5,2.5);this.vx=rand(-.25,.25);this.vy=rand(-.6,-.15);
+      this.alpha=rand(.1,.5);this.da=rand(-.003,.003);
+      this.gold=Math.random()>.3;
+    }
+    update(){
+      this.x+=this.vx;this.y+=this.vy;
+      this.alpha+=this.da;
+      if(this.alpha<=.05||this.alpha>=.7)this.da*=-1;
+      if(this.y<-10||this.x<-10||this.x>W+10)this.reset();
+    }
+    draw(){
+      ctx.beginPath();ctx.arc(this.x,this.y,this.r,0,Math.PI*2);
+      ctx.fillStyle=this.gold
+        ?`rgba(212,175,55,${this.alpha})`
+        :`rgba(245,200,66,${this.alpha*.6})`;
+      ctx.fill();
+    }
+  }
+  function init(){particles=[];for(let i=0;i<90;i++)particles.push(new Particle());}
+  init();
+  function loop(){
+    ctx.clearRect(0,0,W,H);
+    particles.forEach(p=>{p.update();p.draw();});
+    requestAnimationFrame(loop);
+  }
+  loop();
+})();
+
+// ── FAQ toggle ──
+function toggleFaq(q){
+  const item=q.closest('.faq-item');
+  const isOpen=item.classList.contains('open');
+  document.querySelectorAll('.faq-item.open').forEach(i=>i.classList.remove('open'));
+  if(!isOpen)item.classList.add('open');
+}
+
+// ── TRADE CHART (Canvas) ──
+(function(){
+  const canvas=document.getElementById('tradeChart');
+  const ctx=canvas.getContext('2d');
+  const datasets={
+    H4:[3268,3275,3271,3280,3295,3288,3301,3310,3305,3315,3318,3312,3320,3328,3322,3335,3330,3345,3340,3355,3348,3362,3358,3370],
+    D1:[3180,3200,3190,3215,3230,3220,3245,3260,3255,3280,3295,3285,3310,3330,3320,3355,3345,3365,3358,3375],
+    W1:[3050,3100,3080,3150,3130,3200,3190,3260,3240,3310,3295,3355,3340,3380,3360,3400]
+  };
+  let currentData=datasets.H4;
+  // Signal markers: [dataIndex, type] type: 'entry','tp','sl'
+  const signalOverlay={
+    H4:[{i:9,type:'entry',label:'Entry'},{i:17,type:'tp',label:'TP1'},{i:21,type:'tp',label:'TP2'},{i:7,type:'sl',label:'SL'}],
+    D1:[{i:8,type:'entry',label:'Entry'},{i:15,type:'tp',label:'TP1'},{i:17,type:'tp',label:'TP2'},{i:6,type:'sl',label:'SL'}],
+    W1:[{i:6,type:'entry',label:'Entry'},{i:11,type:'tp',label:'TP1'},{i:13,type:'tp',label:'TP2'},{i:4,type:'sl',label:'SL'}]
+  };
+  let currentTF='H4';
+
+  function drawChart(data,markers){
+    const dpr=window.devicePixelRatio||1;
+    const rect=canvas.getBoundingClientRect();
+    canvas.width=rect.width*dpr;canvas.height=320*dpr;
+    ctx.scale(dpr,dpr);
+    const W2=rect.width,H2=320;
+    const pad={t:20,r:20,b:36,l:60};
+    const cW=W2-pad.l-pad.r,cH=H2-pad.t-pad.b;
+    const min=Math.min(...data)-10,max=Math.max(...data)+10;
+    const toX=i=>pad.l+i*(cW/(data.length-1));
+    const toY=v=>pad.t+cH-(v-min)/(max-min)*cH;
+
+    // Background
+    ctx.clearRect(0,0,W2,H2);
+
+    // Grid lines
+    ctx.strokeStyle='rgba(255,255,255,0.05)';ctx.lineWidth=1;
+    for(let i=0;i<=5;i++){
+      const y=pad.t+i*(cH/5);
+      ctx.beginPath();ctx.moveTo(pad.l,y);ctx.lineTo(pad.l+cW,y);ctx.stroke();
+      const val=max-(i/5)*(max-min);
+      ctx.fillStyle='rgba(148,163,184,0.5)';ctx.font='10px Vazirmatn,sans-serif';
+      ctx.textAlign='right';ctx.fillText(Math.round(val).toLocaleString(),pad.l-6,y+4);
+    }
+
+    // Area gradient
+    const grad=ctx.createLinearGradient(0,pad.t,0,H2-pad.b);
+    grad.addColorStop(0,'rgba(212,175,55,.18)');
+    grad.addColorStop(1,'rgba(212,175,55,0)');
+    ctx.beginPath();ctx.moveTo(toX(0),toY(data[0]));
+    data.forEach((v,i)=>ctx.lineTo(toX(i),toY(v)));
+    ctx.lineTo(toX(data.length-1),H2-pad.b);ctx.lineTo(toX(0),H2-pad.b);
+    ctx.closePath();ctx.fillStyle=grad;ctx.fill();
+
+    // Line
+    ctx.beginPath();ctx.moveTo(toX(0),toY(data[0]));
+    data.forEach((v,i)=>ctx.lineTo(toX(i),toY(v)));
+    ctx.strokeStyle='rgba(212,175,55,0.85)';ctx.lineWidth=2;ctx.lineJoin='round';ctx.stroke();
+
+    // Signal markers
+    markers.forEach(m=>{
+      const x=toX(m.i),y=toY(data[m.i]);
+      let col=m.type==='entry'?'#22c55e':m.type==='tp'?'#D4AF37':'#ef4444';
+      // Horizontal dashed line
+      ctx.setLineDash([4,4]);ctx.strokeStyle=col+'55';ctx.lineWidth=1;
+      ctx.beginPath();ctx.moveTo(pad.l,y);ctx.lineTo(pad.l+cW,y);ctx.stroke();
+      ctx.setLineDash([]);
+      // Dot
+      ctx.beginPath();ctx.arc(x,y,5,0,Math.PI*2);
+      ctx.fillStyle=col;ctx.fill();
+      ctx.strokeStyle='rgba(10,15,30,.8)';ctx.lineWidth=1.5;ctx.stroke();
+      // Label
+      ctx.fillStyle=col;ctx.font='bold 10px Vazirmatn,sans-serif';ctx.textAlign='left';
+      ctx.fillText(m.label,x+8,y-4);
+      ctx.fillStyle='rgba(148,163,184,0.7)';ctx.font='10px Vazirmatn,sans-serif';
+      ctx.fillText(data[m.i].toLocaleString(),x+8,y+10);
+    });
+
+    // X labels
+    const step=Math.ceil(data.length/8);
+    ctx.fillStyle='rgba(100,116,139,0.7)';ctx.font='9px Vazirmatn,sans-serif';ctx.textAlign='center';
+    data.forEach((v,i)=>{
+      if(i%step===0)ctx.fillText('📍',toX(i),H2-pad.b+16);
+    });
+  }
+
+  function render(){
+    drawChart(currentData,signalOverlay[currentTF]);
+  }
+
+  window.setTF=function(btn,tf){
+    document.querySelectorAll('.chart-tab').forEach(b=>b.classList.remove('active'));
+    btn.classList.add('active');
+    currentTF=tf;currentData=datasets[tf];render();
+  };
+
+  // Init after layout
+  setTimeout(render,100);
+  window.addEventListener('resize',render);
+})();
+</script>
+</body>
+</html>
